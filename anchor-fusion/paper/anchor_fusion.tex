@@ -1,0 +1,432 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=25mm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{enumitem}
+\usepackage{siunitx}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+\usepackage[capitalise]{cleveref}
+
+\DeclareSIUnit{\dBHz}{dBHz}
+\DeclareSIUnit{\dBc}{dBc}
+\newtheorem{proposition}{Proposition}
+\newtheorem{corollary}{Corollary}
+\newcommand{\T}{^{\mathsf T}}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\one}{\mathbf 1}
+\newcommand{\s}{\bm s}
+
+\title{Which Set Is Real?\\ Naming Authentic GNSS Signals by Weighted Fusion\\ of Multi-Band Anchors with Common-Cause Failures}
+\author{Lotfi Fejri\\ \small Toulouse, France}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+A receiver under a spoofing attack may track two versions of every satellite signal, one authentic and one false. Consistency tests can split these signals into two coherent sets, but often cannot tell which set is authentic. Outside evidence on some satellites can. We call it an anchor: a matching signal on a second frequency, the ionospheric delay between bands, message authentication, or the encrypted P(Y) component behind a GPS civil signal. This paper combines anchors of several kinds and bands into one probability for each satellite. A carrier-phase likelihood over all assignments of peaks links the satellites, so that an anchor on one informs the others. Each kind of anchor has a common state in which all its members point the wrong way, as when an attacker jams a band and transmits there himself. We prove that the weight of a kind then has a ceiling, whatever the number of its anchors. In simulations with a still antenna, a seized second band and three authenticated satellites, independent fusion names \SI{85}{\percent} of satellites wrongly. The proposed fusion names \SI{51}{\percent} correctly and fewer than \SI{0.1}{\percent} wrongly, and \SI{99}{\percent} correctly when P(Y) is added. Without authentication or motion, P(Y) raises the correct share from 6 to \SI{92}{\percent} for a false L1 signal. On a public recording with eleven spoofed satellites, we detect P(Y) without a key behind ten of the eleven authentic peaks and none of the false ones, and carrier phase extends the evidence to the eleventh. The posterior for all eleven, 0.988, is just below our decision threshold of 0.99. A repeater, a forged P(Y) component and simultaneous failures of several kinds remain difficult.
+\end{abstract}
+
+\section{Introduction}
+
+Spoofing of global navigation satellite systems (GNSS) has become a routine hazard for aviation and other users \cite{opsgroup,renaudin2025}. When the false signals do not completely overpower the authentic ones, a receiver can acquire and track both. It then faces two questions. Which signals belong together? And which of the two groups is authentic?
+
+Several methods answer the first question. They use the consistency of pseudoranges \cite{rothmaier2021b,ahmed2022,kujur2026}, directions of arrival \cite{esswein2025} or carrier phase \cite{broumandan2015,zhu2025}. The second question is harder, because a good spoofer is as consistent as the real constellation. Existing answers use an inertial solution \cite{rothmaier2021b}, prior knowledge of the user's motion \cite{ahmed2022}, the larger number of consistent signals \cite{zhu2025}, or the antenna's own motion \cite{broumandan2015}. Others leave the question open \cite{kujur2026}. With a still antenna and no inertial reference, carrier phase can separate the sets but cannot name them.
+
+Modern signals offer other clues. A spoofer that transmits only on L1 leaves the second frequency untouched. One that transmits on two bands may forget the dispersive delay of the ionosphere. Galileo's navigation message authentication (OSNMA) adds bits that an attacker cannot predict \cite{fernandez2016nma}. GPS satellites transmit an encrypted P(Y) component on the same L1 carrier as the civil signal, and part of its structure is public \cite{caparra2016}. We call each such clue on one satellite an \emph{anchor}. It suggests which of that satellite's peaks is authentic.
+
+It is tempting to add up all anchors, or to let them vote. This is dangerous for a simple reason. An attacker who jams the authentic L5 signals and transmits false ones does not fool one L5 anchor. He fools all of them at once. Counting them as independent witnesses turns one successful deception into overwhelming evidence.
+
+This paper makes three contributions:
+\begin{itemize}[itemsep=2pt,topsep=3pt]
+\item a posterior probability for every satellite that combines a carrier-phase likelihood over all peak assignments with anchors on several bands, so that a few anchored satellites also inform those without anchors (\cref{sec:phase,sec:fusion});
+\item a weight for each kind of anchor that includes a common state in which the whole kind is deceived, with a proof that this weight is bounded and a condition under which no single deceived kind can name a set (\cref{sec:bound});
+\item an evaluation against majority voting and independent fusion under several attacks, and tests on public recordings, including the detection of P(Y) behind authentic and false peaks without a key (\cref{sec:sim,sec:real}).
+\end{itemize}
+
+\section{Related work}
+
+\paragraph{Two consistent sets.} Rothmaier et al.\ track two signals per satellite, find the two most probable consistent combinations and match them to an inertial solution \cite{rothmaier2021b}. Ahmed et al.\ decompose overlapping peaks and find two consistent sets with an inverse integrity test \cite{ahmed2022}. Kujur et al.\ extend this line to matched-power signals that are tracked separately, without deciding which set is authentic \cite{kujur2026}. Esswein and Psiaki test all assignments jointly with a calibrated antenna array \cite{esswein2025}.
+
+\paragraph{Carrier phase and several bands.} Broumandan et al.\ classify signals by the correlation of their Doppler histories while one antenna moves \cite{broumandan2015}. Zhu et al.\ place L1, L2 and L5 signals of several constellations in one time-differenced carrier-phase model and keep the largest consistent group \cite{zhu2025}. Pooling bands in a phase model is therefore not new. What differs here is that peaks are assigned in pairs, and that the authentic set is chosen by weighted outside evidence and not by its size. The phase likelihood below also gives every signal its own noise level.
+
+\paragraph{Anchors.} A mismatch between ranges on two frequencies is a known sign of spoofing, and so is an implausible ionospheric delay \cite{wu2025}. Kriezis et al.\ used unaffected L5 and E5a signals as a reference in real events \cite{kriezis2025}. Encrypted P(Y) signals reveal spoofing when two receivers compare them \cite{psiaki2013}. Caparra et al.\ proposed a single-receiver version that uses the public P code, and left its verification on real signals to future work \cite{caparra2016}. We test a simpler presence check of the same family in \cref{sec:pyreal}. Replay of authenticated symbols can be detected from their first samples \cite{fernandez2016replay,seco2021}. Ardizzon et al.\ study receivers that use authenticated signals as trusted anchors for open ones through the position solution, and show that an attacker can satisfy such checks while shifting the solution \cite{ardizzon2024}. Our link between satellites is the carrier phase, not the position solution, so their attack does not carry over directly. We have not analysed an attacker who adapts it.
+
+\paragraph{Fusion of evidence.} Rothmaier et al.\ combine spoofing metrics by adding log-likelihood ratios under an independence assumption \cite{rothmaier2021taes,rothmaier2021ion}. Tao et al.\ use Dempster--Shafer theory \cite{tao2016}. Both address detection, that is, whether an attack is present. In reliability engineering, the failure of redundant parts from one shared cause has long been modelled explicitly \cite{fleming1974}. We bring that idea to the naming of authentic signals.
+
+\section{Carrier-phase likelihood of an assignment}\label{sec:phase}
+
+Let $n$ satellites each present two peaks. The assignment $\s\in\{-1,+1\}^n$ has $s_i=+1$ if peak~1 of satellite $i$ is authentic and $s_i=-1$ if peak~2 is. The opposite assignment $-\s$ describes the same split with the names exchanged.
+
+\subsection{Model}
+
+The carrier phase of each tracked peak is band-pass filtered between about 1 and \SI{40}{\hertz} and sampled every \SI{5}{\milli\second}. The filter is the same on all channels. It removes satellite motion and slow ionospheric change. The $2n$ filtered phases, in cycles, form the vector
+\begin{equation}
+\bm y(t)=\one\,c(t)+D_{\s}\,\bm x(t)+\bm\varepsilon(t),\qquad D_{\s}=\big[\,\bm f_{\s}\;\; A_{\s}\,],\label{eq:model}
+\end{equation}
+where $c$ is the receiver clock and $\bm\varepsilon$ is noise with covariance $R=\operatorname{diag}(v_1,\dots,v_{2n})$. The column $\bm f_{\s}$ has ones at the false peaks. The three columns of $A_{\s}$ hold the satellite direction $\bm u_i\T$ at the authentic peaks and zeros elsewhere. The state $\bm x=(\varphi,\bm p)$ contains the additional phase $\varphi$ shared by all false signals, which includes the spoofer's clock, and the antenna displacement $\bm p$ in wavelengths. We take $\varphi\sim\mathcal N(0,\kappa^2)$ and $\bm p\sim\mathcal N(0,\tau^2I)$, and no prior on $c$. Each noise variance $v_j$ is estimated from the phase itself between 60 and \SI{95}{\hertz}, so signals of different power are weighted correctly.
+
+\subsection{Likelihood}
+
+Eliminating $c$ replaces $R^{-1}$ by $W=R^{-1}-R^{-1}\one\one\T R^{-1}/(\one\T R^{-1}\one)$. With $\Lambda=\operatorname{diag}(\kappa^2,\tau^2,\tau^2,\tau^2)$, $N=D_{\s}\T WD_{\s}$, $\bm b(t)=D_{\s}\T W\bm y(t)$ and $K=I+\Lambda^{1/2}N\Lambda^{1/2}$, the log-likelihood of $\s$ is, up to a constant,
+\begin{equation}
+\ell(\s;\kappa,\tau)=\frac1{2\rho}\Big[\sum_{t=1}^{M}\bm b(t)\T\Lambda^{1/2}K^{-1}\Lambda^{1/2}\bm b(t)-M\ln\det K\Big].\label{eq:lik}
+\end{equation}
+The divisor $\rho$ is the sum of the squared autocorrelation of the filter and accounts for the correlation of neighbouring samples. The likelihood is averaged over a grid of $\kappa$ and $\tau$ that contains zero and nine values from \num{1e-4} to \num{0.063} cycles.
+
+Integrating over $\varphi$ and $\bm p$ matters. If they are instead fitted freely at every epoch, the number of nuisance parameters grows with the data, a classical source of false confidence \cite{neyman1948}. An early version of our algorithm did so and often named sets wrongly with a still antenna.
+
+\begin{proposition}\label{prop:sym}
+If $\tau=0$, then $\ell(\s;\kappa,0)=\ell(-\s;\kappa,0)$.
+\end{proposition}
+\begin{proof}
+With $\tau=0$ only the column $\bm f_{\s}$ matters, and $\bm f_{-\s}=\one-\bm f_{\s}$. Since $W\one=0$, $W\bm f_{-\s}=-W\bm f_{\s}$. Both $\bm b\bm b\T$ and $N$ are unchanged.
+\end{proof}
+
+Under this model, carrier phase names a set only through antenna motion seen along the true satellite directions. Without motion, it can separate the sets but the names must come from elsewhere.
+
+\subsection{Several bands}
+
+Antenna displacement and clock errors are common to all carriers when expressed in length or time. If a peak on L1 has a companion on another band at a compatible code delay, the filtered phase of the companion is scaled by the ratio of carrier frequencies, and the two are averaged with inverse-variance weights. This reduces $v_j$ and leaves \cref{eq:model} unchanged.
+
+\section{Fusion of anchors}\label{sec:fusion}
+
+\subsection{Kinds of evidence and their states}
+
+Anchors are grouped into kinds. All anchors of one kind can fail for the same reason. Kind $k$ provides data $\bm x_k$ and is in one of a few states $c$ with prior probability $\pi_{k,c}$:
+\begin{equation}
+p(\bm x_k\mid\s)=\sum_c\pi_{k,c}\;p(\bm x_k\mid\s,c),\qquad p(\bm x_k\mid\s,c)=\prod_i p(x_{k,i}\mid s_i,c).\label{eq:mix}
+\end{equation}
+Within a state the anchors are independent. Across states they are not. \Cref{tab:kinds} lists the kinds used here.
+
+\begin{table}[t]
+\centering\small
+\caption{Kinds of evidence, common states with their prior probabilities, and ceiling $c_k$ of the log odds (\cref{prop:cap}). The priors are design choices, not estimates.}
+\label{tab:kinds}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{24mm}>{\raggedright\arraybackslash}p{45mm}>{\raggedright\arraybackslash}p{62mm}r@{}}
+\toprule
+Kind & Observation per satellite & States (prior) & $c_k$\\
+\midrule
+Second band & Does each L1 peak have a companion at a compatible delay? & clean: only authentic peaks have one (0.60); both have one (0.35); inverted: only false peaks have one (0.05) & 2.48\\[2pt]
+Ionosphere & Code delay between bands for each peak & clean: authentic delays follow elevation (0.60); no information (0.38); inverted (0.02) & 3.40\\[2pt]
+Authentication & Does each peak pass? Which peak arrives first? & clean (0.95); replay, authentic first (0.0485); replay, false first (0.0005); inverted (0.001) & 6.86\\[2pt]
+P(Y) component & Is there encrypted energy behind each GPS C/A peak? & clean: only authentic peaks have it (0.80); both have it (0.19); inverted (0.01) & 4.38\\[2pt]
+Carrier phase & Likelihood of \cref{eq:lik} & valid (0.998); no information (0.001); inverted (0.001) & 6.91\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Second band.} A companion of a transmitted signal is missed with probability 0.05, and one appears by chance with probability 0.001. In the clean state the spoofer does not use the second band. If it does, both peaks have companions and the kind says little. In the inverted state the authentic second-band signals are jammed and false ones replace them.
+
+\paragraph{Ionosphere.} The delay difference between bands should grow towards the horizon as $a\,o(\theta_i)+b$, where $o$ is the thin-shell obliquity factor at elevation $\theta_i$ and $b$ a receiver bias. The slope $a$ must lie within 0.4 to 1.7 times the value of a reference model such as Klobuchar's \cite{klobuchar1987}. The authentic set is tested against this law. The false set is left free, because a spoofer may choose any delays. Only satellites with companions on both peaks contribute.
+
+\paragraph{Authentication.} A genuine signal passes with probability 0.99 and a forged one with probability 0.01. A replayed signal also passes, but it arrives later than the original, so the first of two passing peaks is taken as authentic with error probability 0.01.
+
+\paragraph{P(Y) component.} The P(Y) code is the public P code multiplied by a secret W code that is about 20 times slower \cite{caparra2016}. A receiver that tracks the C/A signal knows the carrier phase, the code delay and the time of week, so it can remove the carrier and the P code. What remains in the quadrature channel is the W code. Its signs are unknown, but its energy is not: we sum over 20 P chips, square and average. A spoofer that generates only the civil signal leaves no such energy behind its peak. An authentic component is missed with probability 0.05 and a false one appears with probability 0.01. An attacker can also transmit the public P code with an invented W code. The receiver cannot check W, so both peaks then show energy and the kind says nothing. The inverted state is less likely here than for a second band, because P(Y) shares its carrier and antenna with the C/A signal and is hard to remove alone.
+
+\paragraph{Carrier phase.} The likelihood is normalised over all assignments, $q(\s)\propto e^{\ell(\s)}$, and discounted in the same spirit: $\tilde q(\s)=0.998\,q(\s)+0.001\,q(-\s)+0.001\cdot2^{-n}$.
+
+\subsection{How a weight arises: an example}
+
+The weight of an anchor is not chosen directly. It follows from two questions.
+\begin{enumerate}[itemsep=1pt,topsep=3pt]
+\item \emph{How reliable is one anchor?} An authentic signal passes authentication with probability 0.99 and a false one with 0.01. A pass is thus 99 times more likely for an authentic peak.
+\item \emph{Can the whole kind be deceived at once?} The second band is honest with prior 0.60 and inverted with prior 0.05. However many satellites agree, the odds from this kind cannot exceed $0.60/0.05=12$ to 1.
+\end{enumerate}
+Odds from different kinds multiply. A decision at $\alpha=0.01$ needs odds of 99 to 1. The second band alone gives at most 12 to 1 and P(Y) alone at most 80 to 1, so neither decides by itself. Together they give up to 960 to 1. If the second band is inverted while P(Y) is honest, the odds fall to about 7 to 1 in favour of the authentic set, and the receiver declares nothing. Signal power enters the weights only through the noise variances of the carrier phase.
+
+\subsection{Posterior and decision}
+
+With equal prior probability for all assignments,
+\begin{equation}
+P(\s\mid\text{data})\propto\tilde q(\s)\prod_k p(\bm x_k\mid\s),\qquad P_i=\sum_{\s:\,s_i=+1}P(\s\mid\text{data}).\label{eq:post}
+\end{equation}
+For up to about a dozen satellites the $2^n$ terms are summed directly. Peak~1 of satellite $i$ is declared authentic if $P_i\ge1-\alpha$ and false if $P_i\le\alpha$. Otherwise the satellite is undecided. We use $\alpha=0.01$.
+
+No satellite needs its own anchor. If the phase makes two satellites belong together, evidence on one moves the probability of the other. Conversely, anchors correct the split where phase is weak.
+
+\subsection{The weight of a kind is bounded}\label{sec:bound}
+
+Call two states $c$ and $\bar c$ \emph{mirrored} if $p(\bm x\mid\s,c)=p(\bm x\mid-\s,\bar c)$ for all $\bm x$ and $\s$. A state may be its own mirror. In \cref{tab:kinds}, the clean and inverted states are mirrored, the two replay states are mirrored, and the uninformative states are their own mirrors.
+
+\begin{proposition}\label{prop:cap}
+If every state of kind $k$ has a mirrored state of the same kind, then for all $\bm x$ and $\s$
+\begin{equation}
+\left|\ln\frac{p(\bm x\mid\s)}{p(\bm x\mid-\s)}\right|\le c_k:=\max_c\ln\frac{\pi_{k,c}}{\pi_{k,\bar c}} .
+\end{equation}
+\end{proposition}
+\begin{proof}
+By mirroring, $p(\bm x\mid-\s)=\sum_c\pi_{k,\bar c}\,p(\bm x\mid-\s,\bar c)=\sum_c\pi_{k,\bar c}\,p(\bm x\mid\s,c)$. The ratio of $\sum_c\pi_{k,c}\,p(\bm x\mid\s,c)$ to this sum lies between the smallest and largest of the ratios $\pi_{k,c}/\pi_{k,\bar c}$. These come in reciprocal pairs, so the extreme values are $e^{\pm c_k}$.
+\end{proof}
+
+The bound holds for any number of anchors. With independent anchors the log odds grow without limit (\cref{fig:fusion}a).
+
+\begin{corollary}\label{cor:veto}
+Let $\mathcal K_i$ be the kinds whose evidence is not neutral between $\s$ and $-\s$. Then $\big|\ln\frac{P_i}{1-P_i}\big|\le\sum_{k\in\mathcal K_i}c_k$. In particular, a kind with $c_k<\ln\frac{1-\alpha}{\alpha}$ cannot by itself cause any satellite to be declared.
+\end{corollary}
+\begin{proof}
+The map $\s\mapsto-\s$ pairs every term of $P_i$ with one term of $1-P_i$. Each pair has a ratio between $e^{-\sum c_k}$ and $e^{\sum c_k}$ by \cref{prop:cap}, and so does the ratio of the sums.
+\end{proof}
+
+For $\alpha=0.01$ the threshold is 4.60. The second band and the ionosphere, which an attacker can imitate with ordinary equipment, stay below it alone. Together they can reach it. The P(Y) component stays slightly below it, and passes it with the support of any other kind. Authentication or antenna motion can reach it alone. The ceilings thus state in advance how much deception the receiver tolerates, and the designer chooses them.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fusion.pdf}
+\caption{Effect of the common states. (a)~Log odds between a set and its opposite when all anchors of one kind agree. (b)~Six second-band anchors point the wrong way because the band has been seized, while a growing number of authenticated satellites point the right way. Independent fusion needs seven authenticated satellites before the evidence favours the true set. The proposed fusion needs one, but its log odds then stay at 4.3 to 4.4, just below the decision threshold of 4.60. Carrier phase is taken to tie the satellites together and to say nothing about names.}
+\label{fig:fusion}
+\end{figure}
+
+\section{Simulation}\label{sec:sim}
+
+\subsection{Set-up}
+
+Each draw has eight satellites with two peaks and random directions above \SI{10}{\degree} elevation. Six of them have a second band at the L5 frequency. Up to three carry authentication; these stand for Galileo. The other five stand for GPS and may offer a P(Y) component. Carrier phases last \SI{20}{\second}. The receiver oscillator has $1/f^3$ phase noise of \SI{-50}{\dBc\per\hertz} at \SI{10}{\hertz}, and the spoofer's is 0 to \SI{30}{\decibel} lower. Authentic signals have between 38 and \SI{48}{\dBHz}, drawn separately for each satellite. False signals are offset by \num{-3} to \SI{8}{\decibel}, plus \SI{1.5}{\decibel} of random variation. The antenna is still, or vibrates with \SI{1}{\milli\metre} rms per axis between 2 and \SI{30}{\hertz}. The zenith delay difference between bands is 0.8 to \SI{6.3}{\metre}, the reference model is wrong by \SI{30}{\percent} (one standard deviation), and delay differences have \SI{1.4}{\metre} of noise.
+
+We simulate five attacks:
+\begin{enumerate}[itemsep=1pt,topsep=3pt]
+\item \emph{False L1 only.} The second band is untouched.
+\item \emph{False L1 and second band}, without ionospheric delay.
+\item \emph{The same with ionosphere}, within \SI{40}{\percent} of the true delay.
+\item \emph{Second band seized.} The authentic second-band signals are jammed and only false ones remain there.
+\item \emph{Repeater.} All signals are retransmitted, including authentication, with no additional clock.
+\end{enumerate}
+P(Y) is present only behind authentic peaks in the first four attacks and behind both in the fifth. Two further cases test its limits: a \emph{forged P(Y)} component added to attack~3, and an \emph{inverted P(Y)} kind added to attack~4, so that two kinds are wrong at once.
+
+There are 2000 draws for each attack and motion. All rules are applied to the same draws. \emph{Majority} takes the best phase split and one vote per anchor of the second band and authentication. \emph{Independent} multiplies all likelihoods as in \cite{rothmaier2021taes}, with only the clean states and no discount on the phase. \emph{Anchors, no phase} is the proposed fusion without the phase likelihood.
+
+\subsection{Still antenna}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/outcomes.pdf}
+\caption{Outcome per satellite with a still antenna, for 2000 draws per attack. Six of eight satellites have a second band. In the last row, the five satellites without authentication also provide P(Y) evidence.}
+\label{fig:out}
+\end{figure}
+
+\begin{table}[t]
+\centering\small
+\caption{Share of satellites named right / wrong (\%), still antenna. The remainder is undecided.}
+\label{tab:res}
+\setlength{\tabcolsep}{4.2pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+& \multicolumn{3}{c}{No authenticated satellite} & \multicolumn{3}{c}{Three authenticated satellites}\\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+Attack & Majority & Independent & Proposed & Majority & Independent & Proposed\\
+\midrule
+False L1 only & 95.0 / 3.0 & 94.0 / 0.0 & 6.3 / 0.0 & 95.8 / 3.8 & 96.2 / 0.0 & 94.1 / 0.0\\
+False L1 and second band & 19.7 / 21.2 & 25.0 / 17.3 & 5.0 / 0.8 & 94.8 / 3.2 & 91.7 / 0.6 & 86.6 / 0.0\\
+Same, with ionosphere & 19.8 / 21.2 & 19.2 / 18.9 & 3.4 / 1.3 & 94.8 / 3.2 & 89.2 / 0.5 & 81.8 / 0.0\\
+Second band seized & 3.6 / 94.8 & 0.0 / 93.1 & 0.0 / 1.8 & 4.5 / 93.5 & 2.6 / 85.3 & 51.5 / 0.0\\
+Repeater & 20.2 / 20.9 & 3.7 / 3.8 & 0.0 / 0.0 & 21.6 / 22.2 & 4.0 / 4.2 & 8.1 / 0.0\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\Cref{fig:out,tab:res} show the main result. When the second band is seized, majority voting and independent fusion name almost every satellite wrongly without authentication. With three authenticated satellites they are still wrong on \SI{93.5}{\percent} and \SI{85.3}{\percent}, because six deceived anchors outweigh three honest ones. The proposed fusion names \SI{51.5}{\percent} correctly and \SI{0.04}{\percent} wrongly. It decides in only about half of the cases because the ceilings of authentication and of the inverted second band differ by 4.38, slightly less than the threshold, so a little support from the phase is needed.
+
+The phase link multiplies the value of an anchor. With one authenticated satellite and a false L1 signal, \SI{88}{\percent} of all satellites are named correctly. Without the phase likelihood the figure is \SI{54}{\percent}, and satellites that have no anchor of their own are never named. With false signals on both bands and realistic ionosphere, one authenticated satellite gives \SI{71}{\percent} with phase and \SI{13}{\percent} without.
+
+The caution has a cost. Against the simplest attack, false L1 only, independent fusion names \SI{94}{\percent} of satellites correctly without any authentication, and the proposed fusion only \SI{6.3}{\percent}. The second band alone is deliberately not trusted. A receiver that monitors power in the second band could lower the prior of the inverted state when no jamming is seen there. We did not simulate this.
+
+A repeater adds no phase of its own. With a still antenna the two sets then have the same phase history and cannot be separated. The fusion leaves \SI{92}{\percent} of satellites undecided even with three authenticated satellites.
+
+Using the second band in the phase likelihood as well helps moderately. With three authenticated satellites, the share named correctly rises from 83.6 to \SI{86.6}{\percent} for false signals on both bands, and from 43.7 to \SI{51.5}{\percent} for a seized band.
+
+\subsection{Adding the P(Y) component}\label{sec:pysim}
+
+\begin{table}[t]
+\centering\small
+\caption{Share of satellites named right / wrong (\%), still antenna, with P(Y) evidence on the five GPS satellites. \emph{Civil} denotes second band and ionosphere. Phase is used in all columns.}
+\label{tab:py}
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+& \multicolumn{3}{c}{No authenticated satellite} & \multicolumn{2}{c}{Three authenticated satellites}\\
+\cmidrule(lr){2-4}\cmidrule(l){5-6}
+Attack & Civil & P(Y) & Civil + P(Y) & Civil & Civil + P(Y)\\
+\midrule
+False L1 only & 6.3 / 0.0 & 37.3 / 0.0 & 92.3 / 0.0 & 94.1 / 0.0 & 99.7 / 0.0\\
+False L1 and second band & 5.0 / 0.8 & 41.7 / 0.0 & 63.1 / 0.0 & 86.6 / 0.0 & 98.7 / 0.0\\
+Same, with ionosphere & 3.4 / 1.3 & 44.3 / 0.0 & 48.7 / 0.1 & 81.8 / 0.0 & 97.9 / 0.0\\
+Second band seized & 0.0 / 1.8 & 48.9 / 0.0 & 8.0 / 0.0 & 51.5 / 0.0 & 99.0 / 0.0\\
+Repeater & 0.0 / 0.0 & 0.0 / 0.0 & 0.0 / 0.0 & 8.1 / 0.0 & 8.1 / 0.0\\
+\midrule
+Forged P(Y), with ionosphere & 3.4 / 1.3 & 3.0 / 1.1 & 3.4 / 1.3 & 81.8 / 0.0 & 81.8 / 0.0\\
+Inverted P(Y), band seized & 0.0 / 1.8 & 0.0 / 16.0 & 0.0 / 87.9 & 51.5 / 0.0 & 5.3 / 0.6\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\Cref{tab:py} shows what the encrypted component adds. Against a false L1 signal and without any authentication, the second band and P(Y) together name \SI{92}{\percent} of satellites correctly, compared with \SI{6}{\percent} without P(Y). With three authenticated satellites, the seized band is no longer a difficulty: \SI{99}{\percent} are named correctly.
+
+More evidence is not always better. If the band is seized and nothing is authenticated, P(Y) alone names \SI{49}{\percent}, but adding the deceived second band reduces this to \SI{8}{\percent}. The two kinds contradict each other and the receiver abstains.
+
+A forged P(Y) component removes the benefit but does no harm. The last row is the dangerous case. If P(Y) and the second band are both entirely wrong and nothing else is available, the fusion names \SI{88}{\percent} of satellites wrongly. This follows from \cref{cor:veto}: two ceilings add up to more than the threshold. Three authenticated satellites reduce the wrong share to \SI{0.6}{\percent}.
+
+The inverted prior of P(Y) matters. Reducing it from 0.01 to 0.002 raises the ceiling to 5.99, so that P(Y) can decide alone. In 600 draws, P(Y) with phase then names 84 to \SI{87}{\percent} correctly in the first four attacks, but \SI{76}{\percent} wrongly if the kind is inverted.
+
+\subsection{Moving antenna}
+
+With \SI{1}{\milli\metre} of vibration, carrier phase alone names every satellite correctly in all five attacks, and so does independent fusion. The proposed fusion agrees in most cases: with three authenticated satellites it names at least \SI{99.5}{\percent} correctly and none wrongly. Without authentication the figures are 90 to \SI{100}{\percent}, except for the seized band. There, motion points one way and the second band the other, and the fusion declares nothing. Anchors are thus of use mainly when the antenna is still. When it moves, they act as a cross-check that can also withhold a correct decision.
+
+\subsection{Errors and calibration}
+
+With a moving antenna, no satellite was named wrongly in \num{40000} evaluations of draws with zero to three authenticated satellites. With a still antenna, \num{757} of \num{147116} declarations were wrong, or \SI{0.5}{\percent}. This is below the \SI{1}{\percent} threshold, for a mixture of attacks that we chose. At least one wrong name occurred in 54 of \num{30000} evaluations with one to three authenticated satellites, and in 83 of \num{10000} without. We attribute the errors without authentication mainly to phase evidence of motion that is not there. Phase alone, which should stay silent with a still antenna, names up to \SI{6}{\percent} of satellites. This is a remaining imperfection of the phase model.
+
+Lower probabilities are not calibrated. Satellites with a posterior between 0.7 and 0.9 were right in only \SI{60}{\percent} of cases. These values should not be used as probabilities.
+
+\subsection{Sensitivity to the priors}
+
+\begin{table}[t]
+\centering\small
+\caption{Effect of multiplying the prior of all inverted states by a factor. Still antenna, 600 draws per cell. First number: satellites named right (\%). Second: draws with at least one wrong name (\%).}
+\label{tab:sens}
+\begin{tabular}{@{}llccc@{}}
+\toprule
+Attack & Authenticated & $\times0.2$ & $\times1$ & $\times5$\\
+\midrule
+False L1 only & 0 & 25.8 / 0.0 & 6.9 / 0.0 & 2.7 / 1.0\\
+False L1 and second band & 3 & 88.8 / 0.0 & 85.3 / 0.0 & 74.9 / 0.0\\
+Second band seized & 0 & 0.0 / 12.2 & 0.0 / 1.8 & 3.3 / 0.3\\
+Second band seized & 3 & 45.5 / 0.2 & 48.8 / 0.2 & 75.6 / 0.2\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\Cref{tab:sens} varies the least certain inputs. A factor of five in either direction mainly changes how often the receiver decides. The prior should not be set too low: at one fifth of the nominal value, a seized band produces a wrong name in \SI{12}{\percent} of draws without authentication.
+
+\section{Tests on public recordings}\label{sec:real}
+
+No recording available to us contains two tracked peaks per satellite, two bands and authentication together. We therefore test the parts separately.
+
+\subsection{P(Y) appears behind authentic peaks only}\label{sec:pyreal}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/py_real.pdf}
+\caption{P(Y) energy found without a key in recording SS-33, five seconds, still antenna. (a)~Mean over eleven satellites against the lag from the tracked C/A peak. (b)~Energy at zero lag for each satellite, in standard deviations of the noise. The dotted line marks the threshold of 5.}
+\label{fig:py}
+\end{figure}
+
+We first tested the P(Y) check on an ordinary recording from a rooftop antenna, sampled at \SI{10}{\mega\hertz} \cite{grenier2024}. Seven GPS satellites could be tracked and their time of week decoded. The public P code was generated from the interface specification \cite{isgps200}. For all seven satellites, energy appears in the quadrature channel at the lag of the C/A peak and about one P chip wide. One second of signal gives between 8.7 and 131 standard deviations.
+
+Recording SS-33 contains authentic and false C/A signals of eleven GPS satellites at similar power, received by a still antenna \cite{tuni2025,ss33}. We tracked both peaks of each satellite, decoded both time stamps and applied the check to each. The false signals carry a time about \SI{33}{\second} behind the authentic ones. \Cref{fig:py} shows the result for five seconds of signal, sampled at \SI{12.5}{\mega\hertz}. With a threshold of 5 standard deviations, P(Y) is found behind ten of the eleven authentic peaks and behind none of the eleven false ones. The missed satellite, PRN~13, has 3.6. The largest value of any false peak at zero lag is 1.0. In every pair, the authentic peak has the larger value.
+
+This is a presence test on one recording. It succeeds because the spoofer transmits only the civil signal. It also answers a question about the data: the signals described as authentic contain the encrypted component and thus come from satellites, directly or through an antenna system.
+
+Combined with the carrier phase of the next section, the P(Y) decisions give all eleven satellites the same posterior for the right name, 0.988. PRN~13, which has no P(Y) decision of its own, is included through the phase. The value lies just below our threshold of 0.99, as the ceiling of 4.38 requires for a single kind. With an inverted prior of 0.002 it is 0.998.
+
+\subsection{Phase links the satellites, and one anchor names them}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/real_sort.pdf}
+\caption{Recording SS-33 with eleven satellites and a still antenna. (a)~Log gap between the best and second-best split for the recording and for 2000 copies in which each satellite is shifted in time. (b)~Posterior of the right name for each satellite when authentication is emulated on one, two or three satellites, for all choices of these satellites. Bars are medians.}
+\label{fig:sort}
+\end{figure}
+
+We use both peaks of the same eleven satellites in SS-33 over ten seconds. The true peak of each satellite was identified separately, by following the code delay from times at which only one signal was present.
+
+The phase noise in this recording exceeds the thermal estimate by a factor of 2.7 in variance, so \cref{eq:lik} is first divided by that factor. The best split is then correct for all eleven satellites. Its log gap to the second-best split is 58.8. To judge this value we shifted the pair of phases of each satellite by a random time, which preserves its own noise and removes what the satellites share. Among 2000 shifted copies one exceeded 58.8 (\cref{fig:sort}a).
+
+The same test reveals a weakness. The shifted copies have gaps up to 27 at the 99th percentile, which the uncorrected likelihood would report as near certainty. Real phase noise is not as simple as the model assumes. We therefore divide $\ell$ by a further factor of 5.8, chosen so that the 99th percentile corresponds to \SI{99}{\percent} confidence. The correct split keeps a posterior of 0.9999. With windows of \SI{5}{\second} the best split is wrong for one satellite, and its calibrated posterior is only 0.48. With \SI{7}{\second} the split is right, with 0.62. About ten seconds were needed here.
+
+Phase alone gives each satellite a posterior of exactly 0.5, as \cref{prop:sym} requires. We then emulated authentication, with the known truth, on every choice of one, two or three satellites. One authenticated satellite gives all eleven a posterior of at least 0.997 (\cref{fig:sort}b). If one of three results is wrong, no satellite is ever declared wrongly. The median posterior falls to 0.64 and most satellites remain undecided.
+
+\subsection{Second-band anchors fail together}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/real_bands.pdf}
+\caption{Radiated multi-band attack. Seconds in which the two bands of one satellite carry different labels, for the ten satellites concerned. Around minute 23 the second band is false on E10, E30 and G26 while L1 is true.}
+\label{fig:bands}
+\end{figure}
+
+The JammerTest 2024 dataset contains observations of a commercial dual-band receiver during radiated attacks \cite{jammertest}. The second band is L2 for GPS and E5b for Galileo. The receiver tracked one signal per satellite and band, sometimes the true one and sometimes the false one. BeiDou was not spoofed. We labelled each pseudorange true or false by comparison with a position and clock solution from BeiDou alone, with limits of 25 and \SI{120}{\metre}. When the two bands of a satellite disagree, a receiver that trusts the second band is right if the second band is the true one.
+
+In a session where only L1 was attacked, the second band was the true one in all 49 disagreements. In a session with false signals on several bands (\cref{fig:bands}), it was the true one in 204 of 289 satellite-seconds and the false one in 85. The value of the same anchor therefore depends on the attack, which is what the states of \cref{eq:mix} express.
+
+The failures were also not independent. There were 49 seconds in which two or more satellites had a disagreement. In 43 of them all verdicts agreed, and in 14 of these all were wrong. We compared this with 4000 random versions in which the sequence of verdicts of each satellite was shifted relative to the others. These gave 27.8 unanimous seconds on average, and 43 or more in \SI{0.8}{\percent} of cases. This is one session with one receiver and few separate episodes. It supports the existence of a common cause but does not provide its probability.
+
+\section{Discussion}
+
+\subsection{What is gained}
+
+The proposed fusion is not the rule that decides most often. It is the rule, among those compared, that is rarely wrong when a whole kind of evidence is deceived. Independent fusion is better when its assumption holds. An operator who is certain that the second band cannot be attacked should use it. For safety applications a wrong name is worse than no name, since the receiver would then reject the authentic signals and follow the false ones.
+
+The comparison covers the fusion rule, on the same data. We did not implement the complete systems of other authors, which use other sensors, so no claim is made about their relative performance.
+
+\subsection{Limits}
+
+\begin{itemize}[itemsep=2pt,topsep=3pt]
+\item \textbf{Priors.} The state probabilities are engineering judgements. They set the ceilings and hence the behaviour. Data from many attacks would be needed to estimate them.
+\item \textbf{P(Y)} exists only for GPS and proves presence, not origin. It needs a receiver front end of about \SI{10}{\mega\hertz} or more and an absolute time of week. A repeater retransmits it. Its long-term availability to civil users also depends on policy.
+\item \textbf{Matched simulation.} The simulator uses the same miss, pass, false-detection and arrival-order probabilities as the fusion. Real anchors will deviate from them, so the simulated error rates are optimistic in this respect.
+\item \textbf{Combined deception.} \Cref{cor:veto} protects against one deceived kind below the threshold. An attacker who seizes the second band and also imitates the ionosphere addresses two kinds, whose ceilings together exceed the threshold. In our model the ionosphere test requires companions on both peaks and is silent when a band is seized, but other implementations may differ.
+\item \textbf{Authentication} is represented by pass and fail probabilities. Verification times, keys and symbol-level attacks are not simulated.
+\item \textbf{Repeaters and very clean clocks} give phase little to work with when the antenna is still.
+\item \textbf{Overlapping peaks.} Both peaks must be tracked, and companions must be matched by code delay. Peaks closer than about one chip on L1 are not covered.
+\item \textbf{Several transmit antennas} would break the assumption of one shared phase $\varphi$.
+\item \textbf{Phase noise.} The real recording required an empirical correction of the likelihood. A better noise model is needed before the posterior can be trusted without it.
+\end{itemize}
+
+\subsection{Galileo}
+
+The encrypted Galileo signals for authorised users (PRS) on E1 and E6 do not offer the same possibility. They have no public code part comparable to the P code, and their different modulations rule out a cross-correlation between the two bands \cite{insidegnss2018}. Codeless processing of the E1-A component alone has been demonstrated with real signals \cite{borio2019}. It would show that a signal of the right shape is present, not that it is genuine, so its weight in our scheme should be low. The natural counterpart for Galileo is the Signal Authentication Service, which will use the encrypted E6-C code together with extracts published for users \cite{sas2026}. It depends on OSNMA keys. The two would therefore belong to one kind, or share a common state, and should not be counted as independent.
+
+\subsection{Next step}
+
+A decisive experiment needs baseband samples in two bands with live authentic signals, two peaks per satellite and Galileo authentication. The FGI repository contains such mixtures on L1/E1 and L5/E5a \cite{islam2024}. We have not processed it yet.
+
+\section{Conclusion}
+
+Outside evidence can tell a receiver which of two coherent signal sets is authentic, but not all evidence is independent. We combined multi-band anchors, authentication and carrier phase in one posterior, and gave each kind of evidence a common state in which it is entirely wrong. This bounds the influence of each kind, whatever the number of its anchors. In simulation, the fusion remained almost free of wrong names when an attacker seized a whole band, a case in which voting and independent fusion failed. Its price is that it often stays undecided when neither authentication nor antenna motion is available. Adding the encrypted P(Y) component of GPS removes much of this limitation when the attacker does not imitate it. On a public recording it was found without a key behind authentic peaks only, and carrier phase tied all eleven satellites together. In a second recording, second-band anchors failed jointly, which supports the central assumption.
+
+\paragraph{Data.} The recordings are public \cite{ss33,grenier2024,jammertest}.
+
+\begin{thebibliography}{99}
+\bibitem{opsgroup} OPSGROUP, \emph{GPS Spoofing: Technical Guide}, GPS Spoofing WorkGroup 2024, September 2024. \url{https://ops.group/blog/gps-spoofing-final-report/}
+\bibitem{renaudin2025} V. Renaudin, M.~I. Sayyaf, F. Le~Bourhis, and M. Ortiz, ``GNSS positioning under threat: The rising risk to existing systems and the role of alternative indoor and seamless navigation technologies,'' \emph{IEEE Journal of Indoor and Seamless Positioning and Navigation}, vol.~3, pp.~246--259, 2025. \url{https://doi.org/10.1109/JISPIN.2025.3629705}
+\bibitem{rothmaier2021b} F. Rothmaier, Y.-H. Chen, S. Lo, J. Blanch, and T. Walter, ``Providing continuity and integrity in the presence of GNSS spoofing,'' in \emph{Proc. ION GNSS+}, pp.~1828--1842, 2021. \url{https://doi.org/10.33012/2021.17984}
+\bibitem{ahmed2022} S. Ahmed, S. Khanafseh, and B. Pervan, ``Complex cross ambiguity function post-decomposition spoofing detection with inverse RAIM,'' in \emph{Proc. ION GNSS+}, pp.~3443--3462, 2022. \url{https://doi.org/10.33012/2022.18446}
+\bibitem{kujur2026} B. Kujur, S. Khanafseh, and B. Pervan, ``Toward a spoofing-resilient GNSS/INS receiver: Separation and tracking of matched-power spoofing signals,'' in \emph{Proc. ION GNSS+}, pp.~736--750, 2026. \url{https://doi.org/10.33012/2026.20668}
+\bibitem{esswein2025} M.~C. Esswein and M.~L. Psiaki, ``Classification of authentic and spoofed GNSS signals using a calibrated antenna array,'' \emph{NAVIGATION}, vol.~72, no.~1, navi.675, 2025. \url{https://doi.org/10.33012/navi.675}
+\bibitem{broumandan2015} A. Broumandan, A. Jafarnia-Jahromi, and G. Lachapelle, ``Spoofing detection, classification and cancelation (SDCC) receiver architecture for a moving GNSS receiver,'' \emph{GPS Solutions}, vol.~19, no.~3, pp.~475--487, 2015. \url{https://doi.org/10.1007/s10291-014-0407-3}
+\bibitem{zhu2025} Z. Zhu, S. Gunawardena, E. Vinande, and J. Pontious, ``Identification of authentic GNSS signals in time-differenced carrier-phase measurements with a software-defined radio receiver,'' \emph{NAVIGATION}, vol.~72, no.~2, navi.698, 2025. \url{https://doi.org/10.33012/navi.698}
+\bibitem{fernandez2016nma} I. Fern\'andez-Hern\'andez, V. Rijmen, G. Seco-Granados, J. Simon, I. Rodr\'iguez, and J.~D. Calle, ``A navigation message authentication proposal for the Galileo open service,'' \emph{NAVIGATION}, vol.~63, no.~1, pp.~85--102, 2016. \url{https://doi.org/10.1002/navi.125}
+\bibitem{wu2025} Z. Wu, H. Fu, X. Xu, Y. Xiao, Y. Ma, Z. Zhou, and H. Li, ``Ionospheric information-assisted spoofing detection technique and performance evaluation for dual-frequency GNSS receiver,'' \emph{Electronics}, vol.~14, no.~19, art.~3865, 2025. \url{https://doi.org/10.3390/electronics14193865}
+\bibitem{kriezis2025} A. Kriezis, Y.-H. Chen, D. Akos, S. Lo, and T. Walter, ``Real-world spoofing detection and characterization using low-cost receivers,'' in \emph{Proc. ION International Technical Meeting}, pp.~414--424, 2025. \url{https://doi.org/10.33012/2025.19997}
+\bibitem{caparra2016} G. Caparra, C. Wullems, and R.~T. Ioannides, ``An autonomous GNSS anti-spoofing technique,'' in \emph{Proc. NAVITEC}, 2016. \url{https://doi.org/10.1109/NAVITEC.2016.7849355}
+\bibitem{psiaki2013} M.~L. Psiaki, B.~W. O'Hanlon, J.~A. Bhatti, D.~P. Shepard, and T.~E. Humphreys, ``GPS spoofing detection via dual-receiver correlation of military signals,'' \emph{IEEE Transactions on Aerospace and Electronic Systems}, vol.~49, no.~4, pp.~2250--2267, 2013. \url{https://doi.org/10.1109/TAES.2013.6621814}
+\bibitem{fernandez2016replay} I. Fern\'andez-Hern\'andez and G. Seco-Granados, ``Galileo NMA signal unpredictability and anti-replay protection,'' in \emph{Proc. ICL-GNSS}, 2016. \url{https://doi.org/10.1109/ICL-GNSS.2016.7533686}
+\bibitem{seco2021} G. Seco-Granados, D. G\'omez-Casco, J.~A. L\'opez-Salcedo, and I. Fern\'andez-Hern\'andez, ``Detection of replay attacks to GNSS based on partial correlations and authentication data unpredictability,'' \emph{GPS Solutions}, vol.~25, no.~2, art.~33, 2021. \url{https://doi.org/10.1007/s10291-020-01049-z}
+\bibitem{ardizzon2024} F. Ardizzon, L. Crosara, S. Tomasin, and N. Laurenti, ``On mixing authenticated and non-authenticated signals against GNSS spoofing,'' \emph{IEEE Transactions on Information Forensics and Security}, vol.~19, pp.~4480--4493, 2024. \url{https://doi.org/10.1109/TIFS.2024.3381473}
+\bibitem{rothmaier2021taes} F. Rothmaier, Y.-H. Chen, S. Lo, and T. Walter, ``A framework for GNSS spoofing detection through combinations of metrics,'' \emph{IEEE Transactions on Aerospace and Electronic Systems}, vol.~57, no.~6, pp.~3633--3647, 2021. \url{https://doi.org/10.1109/TAES.2021.3082673}
+\bibitem{rothmaier2021ion} F. Rothmaier, L. Taleghani, Y.-H. Chen, S. Lo, E. Phelts, and T. Walter, ``GNSS spoofing detection through metric combinations: Calibration and application of a general framework,'' in \emph{Proc. ION GNSS+}, pp.~4249--4263, 2021. \url{https://doi.org/10.33012/2021.18126}
+\bibitem{tao2016} H. Tao, H. Li, and M. Lu, ``A method of detections' fusion for GNSS anti-spoofing,'' \emph{Sensors}, vol.~16, no.~12, art.~2187, 2016. \url{https://doi.org/10.3390/s16122187}
+\bibitem{fleming1974} K.~N. Fleming, \emph{A Reliability Model for Common Mode Failures in Redundant Safety Systems}, General Atomic Co., 1974. \url{https://doi.org/10.2172/4206606}
+\bibitem{neyman1948} J. Neyman and E.~L. Scott, ``Consistent estimates based on partially consistent observations,'' \emph{Econometrica}, vol.~16, no.~1, pp.~1--32, 1948. \url{https://doi.org/10.2307/1914288}
+\bibitem{klobuchar1987} J.~A. Klobuchar, ``Ionospheric time-delay algorithm for single-frequency GPS users,'' \emph{IEEE Transactions on Aerospace and Electronic Systems}, vol.~AES-23, no.~3, pp.~325--331, 1987. \url{https://doi.org/10.1109/TAES.1987.310829}
+\bibitem{tuni2025} S.~M.~U. Rahman, M.~Z.~H. Bhuiyan, J. Nurmi, and E.~S. Lohan, ``Descriptor: Tuni2025 GNSS---Galileo and GPS spoofing datasets (TG-GGSD),'' \emph{IEEE Data Descriptions}, vol.~3, pp.~6--12, 2026. \url{https://doi.org/10.1109/IEEEDATA.2025.3627116}
+\bibitem{ss33} \emph{Tuni2025 GPS spoofing datasets, scenario SS-33: GPS delayed spoofer injection (all PRNs spoofed)}, Zenodo, 2025. \url{https://doi.org/10.5281/zenodo.17249727}
+\bibitem{grenier2024} A. Grenier, \emph{GNSS RF Recordings Dataset from Static Antenna}, Zenodo, 2024. \url{https://doi.org/10.5281/zenodo.13683670}
+\bibitem{isgps200} \emph{IS-GPS-200: NAVSTAR GPS Space Segment/Navigation User Interfaces}, U.S. Space Force. \url{https://www.gps.gov}
+\bibitem{jammertest} M.~I. Sayyaf, M. Ortiz, and V. Renaudin, \emph{GNSS Dataset Under Jamming, Spoofing, and Meaconing Conditions (JammerTest 2024)}, Zenodo, 2025. \url{https://doi.org/10.5281/zenodo.15911589}
+\bibitem{islam2024} S. Islam, M.~Z.~H. Bhuiyan, M. Liaquat, I. P\"a\"akk\"onen, and S. Kaasalainen, ``An open GNSS spoofing data repository: characterization and impact analysis with FGI-GSRx open-source software-defined receiver,'' \emph{GPS Solutions}, vol.~28, no.~4, art.~176, 2024. \url{https://doi.org/10.1007/s10291-024-01719-2}
+\bibitem{insidegnss2018} ``Codeless code tracking,'' \emph{Inside GNSS}, March/April 2017. \url{https://insidegnss.com/codeless-code-tracking/}
+\bibitem{borio2019} D. Borio, ``Cross-correlation codeless processing of BOC modulated signals,'' \emph{IET Radar, Sonar \& Navigation}, vol.~13, no.~11, pp.~1998--2007, 2019. \url{https://doi.org/10.1049/iet-rsn.2019.0018}
+\bibitem{sas2026} I. Fernandez-Hernandez et al., ``Prototyping Galileo Signal Authentication Service: Current status and plans,'' \emph{Engineering Proceedings}, vol.~126, art.~40, 2026. \url{https://doi.org/10.3390/engproc2026126040}
+\end{thebibliography}
+
+\end{document}
